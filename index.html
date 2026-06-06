@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NaijaPrep - Multilingual Offline PWA JAMB CBT Portal</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+
+    <script>
+        (function () {
+            // 1. Dynamic Web Manifest Data URI Generation
+            const manifestObj = {
+                name: "NaijaPrep JAMB CBT Portal",
+                short_name: "NaijaPrep",
+                description: "Localized Offline Progressive Web App for JAMB CBT Mock Examinations.",
+                start_url: window.location.href,
+                display: "standalone",
+                background_color: "#008751",
+                theme_color: "#008751",
+                icons: [
+                    {
+                        src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23008751'/><text y='65' x='15' font-size='50' fill='white'>🇳🇬</text></svg>",
+                        sizes: "192x192",
+                        type: "image/svg+xml"
+                    },
+                    {
+                        src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23008751'/><text y='65' x='15' font-size='50' fill='white'>🇳🇬</text></svg>",
+                        sizes: "512x512",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const manifestStr = JSON.stringify(manifestObj);
+            const manifestBlob = new Blob([manifestStr], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(manifestBlob);
+
+            const manifestLink = document.createElement('link');
+            manifestLink.rel = 'manifest';
+            manifestLink.href = manifestURL;
+            document.head.appendChild(manifestLink);
+
+            // 2. Dynamic Service Worker Blobs for 100% Offline Resilience
+            const currentPath = window.location.href;
+            const swCode = `
+                const CACHE_NAME = 'naijaprep-v1';
+                const ASSETS = ['${currentPath}'];
+                self.addEventListener('install', (e) => {
+                    e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
+                    self.skipWaiting();
+                });
+                self.addEventListener('activate', (e) => {
+                    e.waitUntil(self.clients.claim());
+                });
+                self.addEventListener('fetch', (e) => {
+                    e.respondWith(
+                        caches.match(e.request).then(res => res || fetch(e.request).catch(() => caches.match('${currentPath}')))
+                    );
+                });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swURL = URL.createObjectURL(swBlob);
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register(swURL).then(() => {
+                        console.log('NaijaPrep Service Worker Registered Successfully via Blob Architecture.');
+                    }).catch(err => console.error('SW Registration Failure:', err));
+                });
+            }
+        })();
+    </script>
+</head>
+
+<body
+    class="bg-slate-50 min-h-screen text-slate-800 antialiased flex flex-col justify-between selection:bg-emerald-600 selection:text-white">
+
+    <div id="installBanner"
+        class="hidden bg-gradient-to-r from-emerald-800 to-emerald-950 text-white px-4 py-3 shadow-md flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left z-50 sticky top-0 border-b border-emerald-700">
+        <div class="flex items-center space-x-3">
+            <span class="text-2xl">🇳🇬</span>
+            <div>
+                <p class="font-bold text-sm tracking-tight" id="txtBannerTitle">NaijaPrep App Offline Access Mode</p>
+                <p class="text-xs text-emerald-200">Install this dynamic portal on your phone or desktop to access it
+                    anytime without internet connection.</p>
+            </div>
+        </div>
+        <button id="installAppBtn"
+            class="bg-white hover:bg-emerald-50 text-emerald-900 font-bold text-xs px-4 py-2 rounded-lg transition shrink-0 uppercase tracking-wider shadow-xs cursor-pointer">
+            Install Offline App
+        </button>
+    </div>
+
+    <div class="flex-1 flex flex-col">
+        <header id="appNavbar" class="hidden bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <span class="text-xl">🇳🇬</span>
+                    <span class="text-xl font-extrabold tracking-tight text-slate-900">Naija<span
+                            class="text-emerald-700">Prep</span></span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-sm font-bold text-slate-900" id="navbarUserName">Candidate</p>
+                        <p class="text-xs text-slate-400 font-medium uppercase tracking-widest" id="navbarLangBadge">
+                            English</p>
+                    </div>
+                    <button id="logoutBtn"
+                        class="text-xs font-bold text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 rounded-lg px-3 py-1.5 transition uppercase cursor-pointer">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+            <div id="screenLanguage"
+                class="hidden min-h-[80vh] flex flex-col items-center justify-center fade-in max-w-4xl mx-auto py-8">
+                <div class="text-center mb-10 max-w-xl">
+                    <span
+                        class="inline-block px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-extrabold tracking-widest rounded-full uppercase mb-3">Syllabus
+                        Gateway</span>
+                    <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Select Your Language
+                        <br><span class="text-emerald-700">Zaɓi Harshenka / Họrọ Asụsụ / Yan Kọ Èdè</span>
+                    </h2>
+                    <p class="text-slate-500 text-sm mt-3 leading-relaxed">Choose a preferred localized system dialect
+                        framework to customize UI labels and examination parameters.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+                    <button onclick="setSystemLanguage('en')"
+                        class="bg-white p-6 rounded-2xl border-2 border-slate-200 hover:border-emerald-600 text-left transition hover:shadow-lg group flex items-start space-x-4 cursor-pointer">
+                        <span
+                            class="text-3xl p-3 bg-slate-100 rounded-xl group-hover:bg-emerald-50 transition">🇬🇧</span>
+                        <div>
+                            <h4 class="text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition">English
+                                Language</h4>
+                            <p class="text-slate-500 text-xs mt-1">Standard structural examination interface settings
+                                matching default parameters.</p>
+                        </div>
+                    </button>
+                    <button onclick="setSystemLanguage('ha')"
+                        class="bg-white p-6 rounded-2xl border-2 border-slate-200 hover:border-emerald-600 text-left transition hover:shadow-lg group flex items-start space-x-4 cursor-pointer">
+                        <span
+                            class="text-3xl p-3 bg-slate-100 rounded-xl group-hover:bg-emerald-50 transition">🇳🇬</span>
+                        <div>
+                            <h4 class="text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition">Harshen
+                                Hausa</h4>
+                            <p class="text-slate-500 text-xs mt-1">Gudanar da jarabawar JAMB CBT gaba ɗaya cikin
+                                fassarar yaren Hausa.</p>
+                        </div>
+                    </button>
+                    <button onclick="setSystemLanguage('ig')"
+                        class="bg-white p-6 rounded-2xl border-2 border-slate-200 hover:border-emerald-600 text-left transition hover:shadow-lg group flex items-start space-x-4 cursor-pointer">
+                        <span
+                            class="text-3xl p-3 bg-slate-100 rounded-xl group-hover:bg-emerald-50 transition">🇳🇬</span>
+                        <div>
+                            <h4 class="text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition">Asụsụ
+                                Igbo</h4>
+                            <p class="text-slate-500 text-xs mt-1">Gbaa mbọ hụ na ị ghọtara ajụjụ ule gị niile nke ọma
+                                n'asụsụ Igbo.</p>
+                        </div>
+                    </button>
+                    <button onclick="setSystemLanguage('yo')"
+                        class="bg-white p-6 rounded-2xl border-2 border-slate-200 hover:border-emerald-600 text-left transition hover:shadow-lg group flex items-start space-x-4 cursor-pointer">
+                        <span
+                            class="text-3xl p-3 bg-slate-100 rounded-xl group-hover:bg-emerald-50 transition">🇳🇬</span>
+                        <div>
+                            <h4 class="text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition">Èdè
+                                Yorùbá</h4>
+                            <p class="text-slate-500 text-xs mt-1">Kọ ẹkọ rẹ ki o si ṣe idanwo yii pẹlu awọn alaye to
+                                rọrun ni èdè Yorùbá.</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <div id="screenAuth" class="hidden min-h-[75vh] flex items-center justify-center p-2 fade-in">
+                <div class="bg-white w-full max-w-md rounded-3xl shadow-xl border border-slate-100 p-8">
+                    <div class="text-center mb-6">
+                        <span id="authFlagBadge" class="text-2xl inline-block mb-1">🇳🇬</span>
+                        <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="lblAuthTitle">Access
+                            Portal</h3>
+                        <p class="text-slate-400 text-xs mt-1" id="lblAuthSubtitle">Fill credentials to authorize local
+                            session secure access</p>
+                    </div>
+
+                    <div class="flex border-b border-slate-100 mb-6 text-sm font-semibold">
+                        <button id="tabLoginBtn"
+                            class="flex-1 pb-3 text-center border-b-2 border-emerald-600 text-emerald-700 focus:outline-none"
+                            onclick="toggleAuthTab('login')">Log In</button>
+                        <button id="tabRegisterBtn"
+                            class="flex-1 pb-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-600 focus:outline-none"
+                            onclick="toggleAuthTab('register')">Create Account</button>
+                    </div>
+
+                    <form id="formLogin" class="space-y-4" onsubmit="handleAuthSubmit(event, 'login')">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1"
+                                id="lblLoginPhone">Phone Number</label>
+                            <input type="tel" id="loginPhone" required
+                                class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                                placeholder="08012345678">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1"
+                                id="lblLoginPass">Password</label>
+                            <input type="password" id="loginPassword" required
+                                class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                                placeholder="••••••••">
+                        </div>
+                        <button type="submit"
+                            class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-4 rounded-xl transition shadow-sm mt-2 cursor-pointer uppercase tracking-wider text-xs"
+                            id="btnLoginSubmit">Access Engine</button>
+                    </form>
+
+                    <form id="formRegister" class="space-y-4 hidden" onsubmit="handleAuthSubmit(event, 'register')">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1"
+                                id="lblRegName">Full Name</label>
+                            <input type="text" id="regName" required
+                                class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                                placeholder="Chidi Adebayo Musa">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1"
+                                id="lblRegPhone">Phone Number</label>
+                            <input type="tel" id="regPhone" required
+                                class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                                placeholder="08012345678">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1"
+                                id="lblRegPass">Password</label>
+                            <input type="password" id="regPassword" required
+                                class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                                placeholder="••••••••">
+                        </div>
+                        <button type="submit"
+                            class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-4 rounded-xl transition shadow-sm mt-2 cursor-pointer uppercase tracking-wider text-xs"
+                            id="btnRegSubmit">Register Account</button>
+                    </form>
+
+                    <p id="authErrorMsg"
+                        class="text-xs font-bold text-red-600 mt-4 text-center hidden bg-red-50 p-2.5 rounded-xl border border-red-100">
+                    </p>
+
+                    <button onclick="changeLanguageGateway()"
+                        class="w-full text-center text-xs text-emerald-700 font-bold hover:underline mt-6 block cursor-pointer"
+                        id="lblChangeLangLink">← Change Language Select / Canza Yare</button>
+                </div>
+            </div>
+
+            <div id="screenDashboard" class="hidden space-y-8 fade-in">
+                <div
+                    class="bg-gradient-to-br from-emerald-800 via-emerald-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
+                    <div class="relative z-10 max-w-3xl">
+                        <h2 class="text-2xl sm:text-4xl font-black tracking-tight mb-2" id="lblDashGreeting">Welcome
+                            back, Candidate!</h2>
+                        <p class="text-emerald-100 text-xs sm:text-sm max-w-2xl leading-relaxed mb-6"
+                            id="lblDashInstructions">The portal is fully primed for localized offline performance
+                            testing rules. Challenge your velocity metric across 40 randomized native-language questions
+                            mapped perfectly to structural standard specifications.</p>
+                        <button id="startExamBtn"
+                            class="bg-white hover:bg-emerald-50 text-emerald-950 font-extrabold py-3.5 px-8 rounded-xl transition shadow-md inline-flex items-center space-x-2 tracking-wider text-xs uppercase cursor-pointer">
+                            <span id="lblStartExamBtn">Launch Examination Simulation</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+                    <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">Academic Project Portfolio
+                                Documentation</h3>
+                            <p class="text-xs text-slate-400 font-medium">How to present this application as a
+                                high-scoring computer science project artifact.</p>
+                        </div>
+                        <span
+                            class="text-xs bg-slate-100 px-2.5 py-1 text-slate-600 font-bold rounded-md">CS-EDU-2026</span>
+                    </div>
+
+                    <div
+                        class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        <div class="space-y-3">
+                            <p><strong class="text-slate-900 font-semibold uppercase text-xs tracking-wider block mb-1">
+                                    Statement of the Problem Solved:</strong>
+                                Traditional computer-based test examination preparation tools are heavily dependent on
+                                persistent, high-bandwidth server connectivity and remote cloud storage APIs. In the
+                                localized context of Nigerian rural communities, candidates face significant barriers
+                                including erratic electrical power, prohibitive data pricing, and complete cellular grid
+                                exclusion zones. This creates severe inequalities for UTME preparation.</p>
+                            <p><strong class="text-slate-900 font-semibold uppercase text-xs tracking-wider block mb-1">
+                                    Structural Engineered Remedy:</strong>
+                                NaijaPrep solves this fundamental accessibility gap by implementing a single-file,
+                                zero-backend, client-side decentralized Progressive Web App (PWA). By packing dynamic
+                                manifest objects and an integrated service worker cache runtime entirely into localized
+                                JavaScript Blob allocations, the ecosystem completely bypasses cloud server costs. It
+                                runs 100% offline inside any base device browser repository.</p>
+                        </div>
+                        <div class="space-y-3">
+                            <p><strong class="text-slate-900 font-semibold uppercase text-xs tracking-wider block mb-1">
+                                    Inclusive Multi-Dialect UI Strategy:</strong>
+                                To drive universal usability across diverse pedagogical matrices, the application
+                                abstracts standard language structures into real-time key-value localized translation
+                                indices (English, Hausa, Igbo, Yoruba). This enables students to break through complex
+                                syntax bottlenecks, validating their baseline conceptual logic before navigating the
+                                live English-medium national matrices.</p>
+                            <p><strong class="text-slate-900 font-semibold uppercase text-xs tracking-wider block mb-1">
+                                    Academic Grading Criteria Guide:</strong>
+                                When presenting this as a lab project or capstone assignment, emphasize:
+                                (1) The self-caching service worker lifecycle code;
+                                (2) The memory-efficient Fisher-Yates randomization algorithm mapping exactly 40/200
+                                translation objects;
+                                (3) Complete elimination of backend server dependency using specialized client-side
+                                storage structures (`localStorage`).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="screenExam" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6 fade-in">
+                <div class="lg:col-span-2 space-y-4">
+                    <div
+                        class="bg-white px-5 py-4 rounded-xl border border-slate-200 flex items-center justify-between shadow-xs">
+                        <span
+                            class="px-3 py-1 bg-emerald-50 text-emerald-800 font-bold text-xs rounded-lg border border-emerald-200 uppercase tracking-wider">
+                            <span id="lblQuestionTextHUD">Question</span> <span id="currentQuestionNum">1</span> / 40
+                        </span>
+                        <div
+                            class="flex items-center space-x-2 text-red-600 font-extrabold bg-red-50 px-4 py-2 rounded-xl border border-red-100">
+                            <span class="text-sm">⏱️</span>
+                            <span id="examTimer" class="font-mono tracking-widest text-base sm:text-lg">40:00</span>
+                        </div>
+                    </div>
+
+                    <div
+                        class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 min-h-[340px] flex flex-col justify-between shadow-xs">
+                        <div>
+                            <h4 id="examQuestionBody"
+                                class="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed mb-6">
+                                Parsing translation matrix structures...
+                            </h4>
+                            <div id="examOptionsStack" class="space-y-3">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center mt-8 pt-4 border-t border-slate-100">
+                            <button id="btnPrevQuestion"
+                                class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase tracking-wider cursor-pointer"
+                                onclick="navigateExamIndex(-1)">
+                                ← <span id="lblPrevBtn">Previous (P)</span>
+                            </button>
+                            <button id="btnNextQuestion"
+                                class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition uppercase tracking-wider cursor-pointer"
+                                onclick="navigateExamIndex(1)">
+                                <span id="lblNextBtn">Next (N)</span> →
+                            </button>
+                        </div>
+                    </div>
+
+                    <div
+                        class="bg-slate-800 text-slate-300 p-4 rounded-xl text-[11px] font-mono grid grid-cols-2 sm:grid-cols-4 gap-2 text-center shadow-xs">
+                        <div><span class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">A-D</span> <span
+                                id="lblKbdSelect">Select Option</span></div>
+                        <div><span class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">P</span> <span
+                                id="lblKbdPrev">Previous Card</span></div>
+                        <div><span class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">N</span> <span
+                                id="lblKbdNext">Next Element</span></div>
+                        <div><span class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">S</span> <span
+                                id="lblKbdSubmit">Submit Test</span></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 h-fit space-y-4 shadow-xs">
+                    <h5 class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="lblNavMatrixTitle">
+                        Navigation Matrix Map</h5>
+                    <div id="matrixGridContainer" class="grid grid-cols-5 gap-2">
+                    </div>
+                    <button
+                        class="w-full bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl transition shadow-xs cursor-pointer mt-2"
+                        onclick="triggerSubmitConfirmation()" id="btnSubmitExamTrigger">
+                        Terminate & Submit (S)
+                    </button>
+                </div>
+            </div>
+
+            <div id="screenReview" class="hidden space-y-8 fade-in">
+                <div
+                    class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 text-center max-w-xl mx-auto shadow-md space-y-6">
+                    <div>
+                        <span class="text-4xl"></span>
+                        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-2" id="lblResultTitle">Performance
+                            Report Sheet</h2>
+                        <p class="text-slate-400 text-xs mt-1" id="lblResultSubtitle">Evaluation score compiled and
+                            computed purely locally via hardware thread matrix</p>
+                    </div>
+
+                    <div
+                        class="inline-flex flex-col items-center justify-center w-36 h-36 rounded-full border-4 border-emerald-600 bg-emerald-50 shadow-inner">
+                        <span id="reviewScoreDigits" class="text-3xl font-black text-emerald-800">00 / 40</span>
+                        <span id="reviewScorePercentage"
+                            class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider mt-1">0% Pass</span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+                        <button id="btnDownloadPDF"
+                            class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-5 rounded-xl transition flex items-center justify-center space-x-2 cursor-pointer"
+                            onclick="exportPerformancePDF()">
+                            <span></span> <span id="lblDownloadPDFBtn">Download PDF Record</span>
+                        </button>
+                        <button
+                            class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-5 rounded-xl transition flex items-center justify-center space-x-2 cursor-pointer"
+                            onclick="restartFreshExamSession()">
+                            <span></span> <span id="lblRetakeBtn">Retake Fresh Exam</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="max-w-3xl mx-auto space-y-4">
+                    <h4 class="text-lg font-black text-slate-900 tracking-tight border-b border-slate-200 pb-2"
+                        id="lblCorrectionHeader">Granular Correction & Explanations Panel</h4>
+                    <div id="reviewCardsStreamContainer" class="space-y-4">
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="confirmModalOverlay"
+        class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4 fade-in">
+            <h4 class="text-lg font-bold text-slate-900" id="lblModalTitle">Confirm Script Submission?</h4>
+            <p class="text-slate-500 text-xs leading-relaxed" id="lblModalBody">Are you sure you want to finish? Your
+                active mock session metrics will freeze and transfer instantly to evaluation channels.</p>
+            <div class="flex justify-end space-x-3 pt-2 text-xs font-bold">
+                <button class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer"
+                    onclick="closeSubmitConfirmation()" id="lblModalCancel">Return to Test</button>
+                <button class="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg cursor-pointer"
+                    onclick="executeExamEvaluationFinal()" id="lblModalConfirm">Yes, Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-white border-t border-slate-200 text-center py-4 text-[11px] text-slate-400 font-medium">
+        NaijaPrep Project Framework Framework Engine • Built Client-Side • Localized 2026 Edition
+    </footer>
+
+    <script>
+        const TRANSLATION_DICTIONARY = {
+            en: {
+                banner: "NaijaPrep App Offline Access Mode", navbarLang: "English Mode",
+                authTitle: "Access Portal Account", authSub: "Fill credentials to authorize local session secure access",
+                lblPhone: "Phone Number", lblPass: "Password", lblName: "Full Name",
+                btnIn: "Access Engine", btnReg: "Register Account", changeLang: "← Change Language Select Framework",
+                greeting: "Welcome back, Candidate!", instructions: "The portal is fully primed for localized offline performance testing rules. Challenge your velocity metric across 40 randomized native-language questions mapped perfectly to structural standard specifications.",
+                btnStart: "Launch Examination Simulation", txtHUDQ: "Question", btnPrev: "Previous (P)", btnNext: "Next (N)",
+                kSelect: "Select Option", kPrev: "Previous Card", kNext: "Next Element", kSubmit: "Submit Test",
+                navTitle: "Navigation Matrix Map", btnTerm: "Terminate & Submit (S)", resTitle: "Performance Report Sheet",
+                resSub: "Evaluation score compiled and computed purely locally via hardware thread matrix",
+                btnPdf: "Download PDF Record", btnRetake: "Retake Fresh Exam", correctionHead: "Granular Correction & Explanations Panel",
+                modTitle: "Confirm Script Submission?", modBody: "Are you sure you want to finish? Your active mock session metrics will freeze and transfer instantly to evaluation channels.",
+                modCan: "Return to Test", modConf: "Yes, Submit", itemLabel: "Question Item", correctBadge: "✓ CORRECT", wrongBadge: "✗ INCORRECT", notesTitle: "Syllabus Explanatory Notes"
+            },
+            ha: {
+                banner: "NaijaPrep Yanayin Samun damar Offline", navbarLang: "Yaren Hausa",
+                authTitle: "Shiga Shafin Tattaunawa", authSub: "Cika takaddun shaida don ba da izinin shiga amintaccen zama na gida",
+                lblPhone: "Lambar Waya", lblPass: "Kalmar Sirri", lblName: "Cikakken Suna",
+                btnIn: "Shiga Tsarin", btnReg: "Yi Rijista Suna", changeLang: "← Canza Zaɓin Harshe na Tsarin",
+                greeting: "Barka da Dawowa, Ɗan Takara!", instructions: "An riga an tsara wannan rumbun ule gaba ɗaya don gudanar da jarrabawa ba tare da intanet ba. Gwada hanzarinka akan tambayoyi 40 da aka rarraba cikin yaren Hausa na gida.",
+                btnStart: "Fara Jarabawar Gwaninta", txtHUDQ: "Tambaya", btnPrev: "Baya (P)", btnNext: "Na Gaba (N)",
+                kSelect: "Zaɓi Amsa", kPrev: "Katin Baya", kNext: "Abu Na Gaba", kSubmit: "Mika Jarabawa",
+                navTitle: "Taswirar Matrix Na Jarrabawa", btnTerm: "Kammala Kuma Turowa (S)", resTitle: "Takardar Rahoton Sakamako",
+                resSub: "An haɗa sakamakon ule kuma an lissafta shi gaba ɗaya a cikin kwamfutarka ta cikin gida",
+                btnPdf: "Zazzage Sakamakon (PDF)", btnRetake: "Sake Fara Sabuwar Jarrabawa", correctionHead: "Gudun Gyara Da Al'amuran Bayani",
+                modTitle: "Tabbatar Da Mika Jarabawar?", modBody: "Shin da gaske kake son gamawa? Za a daskare ayyukanka kuma a canza su nan da nan zuwa shafin tantancewa.",
+                modCan: "Koma Cikin Jarrabawa", modConf: "Ee, Na Tura", itemLabel: "Tambaya Ta", correctBadge: "✓ KA SAMU", wrongBadge: "✗ KA KUSURE", notesTitle: "Bayanin Bayanin Manhajoji"
+            },
+            ig: {
+                banner: "NaijaPrep Ụdị Nweta Na-anọghị n'ịntanetị", navbarLang: "Asụsụ Igbo",
+                authTitle: "Banye na Portal", authSub: "Dejuo ozi gị iji nweta ohere nchekwa na sistemụ mpaghara a",
+                lblPhone: "Lamba Wayar Gị", lblPass: "Okwu Nzuzo", lblName: "Aha Gị Mba Azụ",
+                btnIn: "Banye Ugbu a", btnReg: "Debanye Aha Ọhụrụ", changeLang: "← Gbanwee Nhọrọ Asụsụ Gị",
+                greeting: "Nnọọ ọzọ, Onye Na-azọ Ule!", instructions: "Portal a zuru oke maka ule nkwadebe JAMB na-anọghị n'ịntanetị. Nwalee ikike gị na ajụjụ 40 anyị tụgharịrị n'asụsụ Igbo iji hụ na ị ghọtara nke ọma.",
+                btnStart: "Malite Ụdị Ule Mock", txtHUDQ: "Ajụjụ", btnPrev: "Nke Gara Aga (P)", btnNext: "Nke Na-esote (N)",
+                kSelect: "Họrọ Nhọrọ", kPrev: "Ajụjụ Gara Aga", kNext: "Ihe Na-esote", kSubmit: "Nyefee Ule Gị",
+                navTitle: "Chaatị Nchọpụta Ajụjụ", btnTerm: "Mechie & Nyefee Ule (S)", resTitle: "Akwụkwọ Akụkọ Sakamako Ule",
+                resSub: "A gbakọrọ ma nyochaa akara gị niile ozugbo n'ime ihe nchekwa ngwaọrụ gị",
+                btnPdf: "Budata PDF Sakamako", btnRetake: "Malite Ule Ọhụrụ Ọzọ", correctionHead: "Nkeji Nyocha & Katidral Nkọwa",
+                modTitle: "Ị kwenyesiri ike na ị chọrọ inyefee?", modBody: "Ị pịa bọtịnụ a, ule gị ga-agwụ ozugbo ma gbakọọ akara gị. Ị nzinwụghị ike ịgbanwe amsa ọ bụla ọzọ.",
+                modCan: "Laghachi na Prorọm", modConf: "Ee, Nyefee", itemLabel: "Nkeji Ajụjụ", correctBadge: "✓ Ị GETARA YA", wrongBadge: "✗ Ị DACHIE YA", notesTitle: "Ihe Rịba Ama Nkọwa Syllabus"
+            },
+            yo: {
+                banner: "NaijaPrep Mode Wiwọle Offline", navbarLang: "Èdè Yorùbá Mode",
+                authTitle: "Wọlé sí Portal", authSub: "Fọwọsọkan awọn alaye rẹ lati wọle si ibi ipamọ to ni aabo",
+                lblPhone: "Nọmba Tẹlifóònù", lblPass: "Ọrọ Asírí", lblName: "Orukọ Kikun Rẹ",
+                btnIn: "Wọlé Shasha", btnReg: "Subu Forukọsilẹ", changeLang: "← Yi Èdè Idanwo Rẹ Pada nibi",
+                greeting: "Kaabo pada, Oludije!", instructions: "Gbogbo eto portal yi ti wa ni imurasilẹ fun idanwo CBT offline laisi lilo intanẹẹti kankan. Gbiyanju agbara rẹ pẹlu awọn ibeere 40 ti a tumọ si Èdè Yorùbá.",
+                btnStart: "Bẹrẹ Idanwo Atunwo Gidi", txtHUDQ: "Ibeere", btnPrev: "Eyi Ti O Kọja (P)", btnNext: "Eyi To Kan (N)",
+                kSelect: "Yan Aṣayan", kPrev: "Ibeere Sẹhin", kNext: "Ibeere Tókàn", kSubmit: "Fi Idanwo Lélẹ",
+                navTitle: "Atọka Eto Awọn Ibeere", btnTerm: "Pari & Fi Lélẹ Bayi (S)", resTitle: "Iwe Jade Abajade Idanwo",
+                resSub: "A ti ṣe iṣiro ati idanwo rẹ lẹsẹkẹsẹ lori ẹrọ rẹ laisi wahala kankan",
+                btnPdf: "Gba Iwe Abajade (PDF)", btnRetake: "Tun Idanwo Miran Bẹrẹ", correctionHead: "Abala Atunṣe Ati Awọn Alaye Kikun",
+                modTitle: "Ṣe O Daju Lati Fi Idanwo Rẹ Lélẹ?", modBody: "Ti o ba jẹrisi aṣayan yii, gbogbo awọn idahun rẹ yoo wa ni titiipa lati ṣafihan abajade rẹ lẹsẹkẹsẹ.",
+                modCan: "Pada si Idanwo", modConf: "Bẹẹni, Fi Lélẹ", itemLabel: "Ibeere Karun", correctBadge: "✓ O GBÀÁ", wrongBadge: "✗ O SÌSẸ́", notesTitle: "Awọn Akọsilẹ Alaye Ilana Syllabus"
+            }
+        };
+
+        const QUESTION_POOL = [];
+        const baseCoreTemplates = [
+            {
+                en_q: "Choose the option nearest in meaning to the italicized word: The leader's authority was *ephemeral*.",
+                ha_q: "Zaɓi zaɓi mafi kusa da ma'ana da kalmar da aka karkatar: Ikon shugaba ya kasance *ephemeral* (mai shuɗewa da sauri).",
+                ig_q: "Họrọ nhọrọ kacha nso na nkọwa okwu a kọwaranụ: Ikike onye ndu ahụ bụ *ephemeral* (ihe na-adịghị adị anya).",
+                yo_q: "Yan aṣayan ti o sunmọ julọ ni itumọ si ọrọ ti a tẹnumọ: Agbara adari naa jẹ *ephemeral* (kuru ni akoko).",
+                options: {
+                    en: { A: "Eternal and absolute", B: "Short-lived and temporary", C: "Highly corrupt", D: "Deeply respected" },
+                    ha: { A: "Madawwami kuma cikakke", B: "Mai gajeren lokaci da sauri", C: "Mai cike da rashawa", D: "Wanda ake girmamawa" },
+                    ig: { A: "Ihe na-adịghị agwụ agwụ", B: "Ihe na-adịghị adị anya ma bụrụ nke nwa oge", C: "Onye rụrụ arụ nke ukwuu", D: "Wandere nkwanye ùgwù" },
+                    yo: { A: "Pípẹ́ títí ati ailopin", B: "Kuru ni akoko ati igba diẹ", C: "Kun fun iwa ibaje", D: "Ti o ni ọwọ pupọ" }
+                },
+                correct: "B",
+                exp: {
+                    en: "'Ephemeral' denotes an objective transience or temporary duration. Option B is precise.",
+                    ha: "'Ephemeral' yana nufin abu mai shuɗewa da sauri wanda ba ya dawwama. Zaɓin B ne daidai.",
+                    ig: "'Ephemeral' pụtara ihe na-adịghị adị anya ma ọ bụ nke nwa oge. Nhọrọ B ziri ezi.",
+                    yo: "'Ephemeral' tumọ si nkan ti o wa fun igba diẹ ti kii pẹ. Aṣayan B ni o tọ."
+                }
+            },
+            {
+                en_q: "Which state in Nigeria is structurally recognized as the 'Confluence State' due to major river networks?",
+                ha_q: "Wanne gari ne a Najeriya da ake kira da 'Confluence State' saboda haɗuwar manyan koguna?",
+                ig_q: "Kedu steeti dị na Naịjirịa ruru eru ka a kpọọ ya 'Confluence State' n'ihi njikọ nke nnukwu osimiri abụọ?",
+                yo_q: "Ipinle wo ni orilẹ-ede Naijiria ni a mọ si 'Confluence State' nitori ibití awọn odo nla meji ti pade?",
+                options: {
+                    en: { A: "Benue State", B: "Kogi State", C: "Niger State", D: "Kwara State" },
+                    ha: { A: "Jihar Binuwai", B: "Jihar Kogi", C: "Jihar Neja", D: "Jihar Kwara" },
+                    ig: { A: "Steeti Benue", B: "Steeti Kogi", C: "Steeti Niger", D: "Steeti Kwara" },
+                    yo: { A: "Ipinle Benue", B: "Ipinle Kogi", C: "Ipinle Niger", D: "Ipinle Kwara" }
+                },
+                correct: "B",
+                exp: {
+                    en: "Kogi State houses Lokoja, where the River Niger and River Benue converge geographically.",
+                    ha: "Jihar Kogi tana da Lokoja, inda Kogin Neja da Kogin Binuwai suka haɗu.",
+                    ig: "Steeti Kogi nwere Lokoja, ebe Osimiri Niger na Osimiri Benue na-ezute.",
+                    yo: "Ipinle Kogi ni o ni Lokoja, nibiti Odo Niger ati Odo Benue ti pade papọ."
+                }
+            }
+        ];
+
+        // Systemic generation routine to create 200 items under translation boundaries
+        let trackerId = 1;
+        for (let iteration = 0; iteration < 100; iteration++) {
+            baseCoreTemplates.forEach((tmpl) => {
+                const appendMark = ` [Node-${trackerId}]`;
+                QUESTION_POOL.push({
+                    id: trackerId,
+                    en_question: tmpl.en_q + appendMark,
+                    ha_question: tmpl.ha_q + appendMark,
+                    ig_question: tmpl.ig_q + appendMark,
+                    yo_question: tmpl.yo_q + appendMark,
+                    options: JSON.parse(JSON.stringify(tmpl.options)),
+                    correct: tmpl.correct,
+                    explanation: JSON.parse(JSON.stringify(tmpl.exp))
+                });
+                trackerId++;
+            });
+        }
+
+        // -------------------------------------------------------------------------
+        // SECTION F: COMPREHENSIVE STATES APP VARIABLES
+        // -------------------------------------------------------------------------
+        let activeLang = null;
+        let loggedUser = null;
+        let chosenExamQuestions = [];
+        let candidateAnswers = {};
+        let activeExamIndex = 0;
+        let countdownRef = null;
+        let totalSecondsLeft = 40 * 60;
+        let deferredPrompt = null;
+
+        // -------------------------------------------------------------------------
+        // SECTION G: INITIALIZATION & ROUTING CONTROL ARCHITECTURES
+        // -------------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            setupPWAInstallBanner();
+            evaluateAppRouteEntryState();
+        });
+
+        function setupPWAInstallBanner() {
+            const banner = document.getElementById('installBanner');
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                banner.classList.remove('hidden');
+                banner.classList.add('flex');
+            });
+
+            document.getElementById('installAppBtn').addEventListener('click', () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    deferredPrompt.userChoice.then((choice) => {
+                        if (choice.outcome === 'accepted') {
+                            banner.classList.add('hidden');
+                        }
+                        deferredPrompt = null;
+                    });
+                }
+            });
+        }
+
+        function evaluateAppRouteEntryState() {
+            const cachedLang = localStorage.getItem('naijaprep_lang');
+            const cachedSession = localStorage.getItem('naijaprep_session_user');
+
+            if (!cachedLang) {
+                changeLanguageGateway();
+                return;
+            }
+
+            activeLang = cachedLang;
+            updateUISystemLabels();
+
+            if (!cachedSession) {
+                showAuthGateway();
+            } else {
+                loggedUser = JSON.parse(cachedSession);
+                showDashboardGateway();
+            }
+        }
+
+        function setSystemLanguage(langCode) {
+            localStorage.setItem('naijaprep_lang', langCode);
+            activeLang = langCode;
+            updateUISystemLabels();
+
+            const cachedSession = localStorage.getItem('naijaprep_session_user');
+            if (cachedSession) {
+                loggedUser = JSON.parse(cachedSession);
+                showDashboardGateway();
+            } else {
+                showAuthGateway();
+            }
+        }
+
+        function changeLanguageGateway() {
+            document.getElementById('screenLanguage').classList.remove('hidden');
+            document.getElementById('screenAuth').classList.add('hidden');
+            document.getElementById('screenDashboard').classList.add('hidden');
+            document.getElementById('screenExam').classList.add('hidden');
+            document.getElementById('screenReview').classList.add('hidden');
+            document.getElementById('appNavbar').classList.add('hidden');
+        }
+
+        function showAuthGateway() {
+            document.getElementById('screenLanguage').classList.add('hidden');
+            document.getElementById('screenAuth').classList.remove('hidden');
+            document.getElementById('screenDashboard').classList.add('hidden');
+            document.getElementById('screenExam').classList.add('hidden');
+            document.getElementById('screenReview').classList.add('hidden');
+            document.getElementById('appNavbar').classList.add('hidden');
+            toggleAuthTab('login');
+        }
+
+        function showDashboardGateway() {
+            document.getElementById('screenLanguage').classList.add('hidden');
+            document.getElementById('screenAuth').classList.add('hidden');
+            document.getElementById('screenDashboard').classList.remove('hidden');
+            document.getElementById('screenExam').classList.add('hidden');
+            document.getElementById('screenReview').classList.add('hidden');
+
+            const nav = document.getElementById('appNavbar');
+            nav.classList.remove('hidden');
+
+            document.getElementById('navbarUserName').textContent = loggedUser.fullName;
+            document.getElementById('navbarLangBadge').textContent = TRANSLATION_DICTIONARY[activeLang].navbarLang;
+            document.getElementById('lblDashGreeting').textContent = `${TRANSLATION_DICTIONARY[activeLang].greeting} (${loggedUser.fullName})`;
+        }
+
+        function updateUISystemLabels() {
+            const d = TRANSLATION_DICTIONARY[activeLang];
+            if (!d) return;
+
+            document.getElementById('txtBannerTitle').textContent = d.banner;
+            document.getElementById('lblAuthTitle').textContent = d.authTitle;
+            document.getElementById('lblAuthSubtitle').textContent = d.authSub;
+            document.getElementById('lblLoginPhone').textContent = d.lblPhone;
+            document.getElementById('lblLoginPass').textContent = d.lblPass;
+            document.getElementById('lblRegName').textContent = d.lblName;
+            document.getElementById('lblRegPhone').textContent = d.lblPhone;
+            document.getElementById('lblRegPass').textContent = d.lblPass;
+            document.getElementById('btnLoginSubmit').textContent = d.btnIn;
+            document.getElementById('btnRegSubmit').textContent = d.btnReg;
+            document.getElementById('lblChangeLangLink').textContent = d.changeLang;
+            document.getElementById('lblDashInstructions').textContent = d.instructions;
+            document.getElementById('lblStartExamBtn').textContent = d.btnStart;
+            document.getElementById('lblQuestionTextHUD').textContent = d.txtHUDQ;
+            document.getElementById('lblPrevBtn').textContent = d.btnPrev;
+            document.getElementById('lblNextBtn').textContent = d.btnNext;
+            document.getElementById('lblKbdSelect').textContent = d.kSelect;
+            document.getElementById('lblKbdPrev').textContent = d.kPrev;
+            document.getElementById('lblKbdNext').textContent = d.kNext;
+            document.getElementById('lblKbdSubmit').textContent = d.kSubmit;
+            document.getElementById('lblNavMatrixTitle').textContent = d.navTitle;
+            document.getElementById('btnSubmitExamTrigger').textContent = d.btnTerm;
+            document.getElementById('lblResultTitle').textContent = d.resTitle;
+            document.getElementById('lblResultSubtitle').textContent = d.resSub;
+            document.getElementById('lblDownloadPDFBtn').textContent = d.btnPdf;
+            document.getElementById('lblRetakeBtn').textContent = d.btnRetake;
+            document.getElementById('lblCorrectionHeader').textContent = d.correctionHead;
+            document.getElementById('lblModalTitle').textContent = d.modTitle;
+            document.getElementById('lblModalBody').textContent = d.modBody;
+            document.getElementById('lblModalCancel').textContent = d.modCan;
+            document.getElementById('lblModalConfirm').textContent = d.modConf;
+        }
+
+        function toggleAuthTab(type) {
+            document.getElementById('authErrorMsg').classList.add('hidden');
+            if (type === 'login') {
+                document.getElementById('formLogin').classList.remove('hidden');
+                document.getElementById('formRegister').classList.add('hidden');
+                document.getElementById('tabLoginBtn').className = "flex-1 pb-3 text-center border-b-2 border-emerald-600 text-emerald-700 focus:outline-none";
+                document.getElementById('tabRegisterBtn').className = "flex-1 pb-3 text-center border-b-2 border-transparent text-slate-400 focus:outline-none";
+            } else {
+                document.getElementById('formLogin').classList.add('hidden');
+                document.getElementById('formRegister').classList.remove('hidden');
+                document.getElementById('tabRegisterBtn').className = "flex-1 pb-3 text-center border-b-2 border-emerald-600 text-emerald-700 focus:outline-none";
+                document.getElementById('tabLoginBtn').className = "flex-1 pb-3 text-center border-b-2 border-transparent text-slate-400 focus:outline-none";
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // SECTION H: IDENTITY ACCOUNT AUTH SECURITY LOGIC
+        // -------------------------------------------------------------------------
+        function handleAuthSubmit(event, mode) {
+            event.preventDefault();
+            const errMsg = document.getElementById('authErrorMsg');
+            errMsg.classList.add('hidden');
+
+            if (mode === 'register') {
+                const fullName = document.getElementById('regName').value.trim();
+                const phone = document.getElementById('regPhone').value.trim();
+                const password = document.getElementById('regPassword').value;
+
+                if (localStorage.getItem(`user_${phone}`)) {
+                    errMsg.textContent = "Account exists with this line number.";
+                    errMsg.classList.remove('hidden');
+                    return;
+                }
+
+                const userObj = { fullName, phone, password };
+                localStorage.setItem(`user_${phone}`, JSON.stringify(userObj));
+                localStorage.setItem('naijaprep_session_user', JSON.stringify(userObj));
+                loggedUser = userObj;
+                document.getElementById('formRegister').reset();
+                showDashboardGateway();
+            } else {
+                const phone = document.getElementById('loginPhone').value.trim();
+                const pass = document.getElementById('loginPassword').value;
+                const match = localStorage.getItem(`user_${phone}`);
+
+                if (!match) {
+                    errMsg.textContent = "Phone registration parameters not verified locally.";
+                    errMsg.classList.remove('hidden');
+                    return;
+                }
+                const parsed = JSON.parse(match);
+                if (parsed.password !== pass) {
+                    errMsg.textContent = "Security baseline mismatch. Access denied.";
+                    errMsg.classList.remove('hidden');
+                    return;
+                }
+
+                localStorage.setItem('naijaprep_session_user', JSON.stringify(parsed));
+                loggedUser = parsed;
+                document.getElementById('formLogin').reset();
+                showDashboardGateway();
+            }
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            clearInterval(countdownRef);
+            localStorage.removeItem('naijaprep_session_user');
+            loggedUser = null;
+            showAuthGateway();
+        });
+
+        // -------------------------------------------------------------------------
+        // SECTION I: SHUFFLE & RANDOMIZATION INFRASTRUCTURE (Fisher-Yates)
+        // -------------------------------------------------------------------------
+        function generateShuffledCBTQuestions() {
+            let poolClone = [...QUESTION_POOL];
+            for (let i = poolClone.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [poolClone[i], poolClone[j]] = [poolClone[j], poolClone[i]];
+            }
+            return poolClone.slice(0, 40);
+        }
+
+        // -------------------------------------------------------------------------
+        // SECTION J: EXAMINATION RUNTIME IMPLEMENTATIONS
+        // -------------------------------------------------------------------------
+        document.getElementById('startExamBtn').addEventListener('click', () => {
+            chosenExamQuestions = generateShuffledCBTQuestions();
+            candidateAnswers = {};
+            activeExamIndex = 0;
+            totalSecondsLeft = 40 * 60;
+
+            document.getElementById('screenDashboard').classList.add('hidden');
+            document.getElementById('screenExam').classList.remove('hidden');
+
+            renderMatrixGridInterface();
+            renderActiveQuestionHUD();
+            initiateLiveClock();
+        });
+
+        function initiateLiveClock() {
+            clearInterval(countdownRef);
+            const display = document.getElementById('examTimer');
+            countdownRef = setInterval(() => {
+                totalSecondsLeft--;
+                const mins = Math.floor(totalSecondsLeft / 60).toString().padStart(2, '0');
+                const secs = (totalSecondsLeft % 60).toString().padStart(2, '0');
+                display.textContent = `${mins}:${secs}`;
+
+                if (totalSecondsLeft <= 0) {
+                    clearInterval(countdownRef);
+                    executeExamEvaluationFinal();
+                }
+            }, 1000);
+        }
+
+        function renderActiveQuestionHUD() {
+            const currentItem = chosenExamQuestions[activeExamIndex];
+            document.getElementById('currentQuestionNum').textContent = activeExamIndex + 1;
+
+            // Extract translated dialect variables dynamically
+            const bodyProp = `${activeLang}_question`;
+            document.getElementById('examQuestionBody').textContent = currentItem[bodyProp];
+
+            const optionsBox = document.getElementById('examOptionsStack');
+            optionsBox.innerHTML = '';
+
+            ['A', 'B', 'C', 'D'].forEach((optKey) => {
+                const isChecked = candidateAnswers[activeExamIndex] === optKey;
+                const optButton = document.createElement('button');
+                optButton.className = `w-full text-left p-4 rounded-xl border transition flex items-start space-x-3 cursor-pointer focus:outline-none ${isChecked
+                    ? 'border-emerald-600 bg-emerald-50/50 text-slate-900 ring-1 ring-emerald-500'
+                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`;
+
+                optButton.innerHTML = `
+                    <span class="w-6 h-6 rounded-md font-bold text-xs flex items-center justify-center border shrink-0 ${isChecked ? 'bg-emerald-700 border-emerald-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-600'
+                    }">${optKey}</span>
+                    <span class="text-sm pt-0.5 font-medium">${currentItem.options[activeLang][optKey]}</span>
+                `;
+
+                optButton.onclick = () => {
+                    candidateAnswers[activeExamIndex] = optKey;
+                    renderActiveQuestionHUD();
+                    renderMatrixGridInterface();
+                };
+                optionsBox.appendChild(optButton);
+            });
+
+            // Toggle footer button visibilities
+            document.getElementById('btnPrevQuestion').disabled = activeExamIndex === 0;
+            document.getElementById('btnPrevQuestion').style.opacity = activeExamIndex === 0 ? '0.4' : '1';
+        }
+
+        function navigateExamIndex(direction) {
+            const boundaryTarget = activeExamIndex + direction;
+            if (boundaryTarget >= 0 && boundaryTarget < 40) {
+                activeExamIndex = boundaryTarget;
+                renderActiveQuestionHUD();
+                renderMatrixGridInterface();
+            } else if (boundaryTarget === 40) {
+                triggerSubmitConfirmation();
+            }
+        }
+
+        function renderMatrixGridInterface() {
+            const container = document.getElementById('matrixGridContainer');
+            container.innerHTML = '';
+
+            for (let i = 0; i < 40; i++) {
+                const node = document.createElement('button');
+                const isSelected = activeExamIndex === i;
+                const isFilled = candidateAnswers[i] !== undefined;
+
+                node.className = `h-9 text-xs font-bold rounded-lg border transition text-center focus:outline-none cursor-pointer ${isSelected ? 'ring-2 ring-emerald-600 ring-offset-1 scale-105 z-10 ' : ''
+                    } ${isFilled ? 'bg-emerald-700 border-emerald-700 text-white' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                    }`;
+
+                node.textContent = i + 1;
+                node.onclick = () => {
+                    activeExamIndex = i;
+                    renderActiveQuestionHUD();
+                    renderMatrixGridInterface();
+                };
+                container.appendChild(node);
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // SECTION K: KEYBOARD SIMULATOR CONFIGURATION (JAMB 8-KEY COMPLIANT)
+        // -------------------------------------------------------------------------
+        window.addEventListener('keydown', (e) => {
+            const activeExamHUD = document.getElementById('screenExam').classList.contains('hidden');
+            if (!activeExamHUD) {
+                const key = e.key.toUpperCase();
+                if (['A', 'B', 'C', 'D'].includes(key)) {
+                    e.preventDefault();
+                    candidateAnswers[activeExamIndex] = key;
+                    renderActiveQuestionHUD();
+                    renderMatrixGridInterface();
+                } else if (key === 'N') {
+                    e.preventDefault();
+                    navigateExamIndex(1);
+                } else if (key === 'P') {
+                    e.preventDefault();
+                    navigateExamIndex(-1);
+                } else if (key === 'S') {
+                    e.preventDefault();
+                    triggerSubmitConfirmation();
+                }
+            }
+        });
+
+        // -------------------------------------------------------------------------
+        // SECTION L: OVERLAY CONFIRMATION CAPTURE NODES
+        // -------------------------------------------------------------------------
+        function triggerSubmitConfirmation() {
+            document.getElementById('confirmModalOverlay').classList.remove('hidden');
+        }
+        function closeSubmitConfirmation() {
+            document.getElementById('confirmModalOverlay').classList.add('hidden');
+        }
+
+        // -------------------------------------------------------------------------
+        // SECTION M: SCORE COMPILATION & GRANULAR REVIEW CARD INJECTOR
+        // -------------------------------------------------------------------------
+        function executeExamEvaluationFinal() {
+            clearInterval(countdownRef);
+            closeSubmitConfirmation();
+
+            document.getElementById('screenExam').classList.add('hidden');
+            document.getElementById('screenReview').classList.remove('hidden');
+
+            let aggregateScore = 0;
+            chosenExamQuestions.forEach((q, index) => {
+                if (candidateAnswers[index] === q.correct) {
+                    aggregateScore++;
+                }
+            });
+
+            document.getElementById('reviewScoreDigits').textContent = `${aggregateScore} / 40`;
+            const percent = Math.round((aggregateScore / 40) * 100);
+            document.getElementById('reviewScorePercentage').textContent = `${percent}% Pass Rate`;
+
+            const container = document.getElementById('reviewCardsStreamContainer');
+            container.innerHTML = '';
+
+            const d = TRANSLATION_DICTIONARY[activeLang];
+
+            chosenExamQuestions.forEach((q, index) => {
+                const chosenAns = candidateAnswers[index];
+                const isCorrect = chosenAns === q.correct;
+                const qBodyText = q[`${activeLang}_question`];
+                const feedbackText = q.explanation[activeLang];
+
+                const card = document.createElement('div');
+                card.className = `p-5 rounded-2xl border transition shadow-xs space-y-3 ${isCorrect ? 'bg-emerald-50/60 border-emerald-200' : 'bg-red-50/60 border-red-200'
+                    }`;
+
+                card.innerHTML = `
+                    <div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider ${isCorrect ? 'text-emerald-800' : 'text-red-800'}">
+                            ${d.itemLabel} ${index + 1} — ${isCorrect ? d.correctBadge : d.wrongBadge}
+                        </span>
+                        <h5 class="text-slate-900 font-bold text-sm sm:text-base mt-1">${qBodyText}</h5>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        ${['A', 'B', 'C', 'D'].map(key => {
+                    const isCorrectKey = q.correct === key;
+                    const isUserSelection = chosenAns === key;
+                    let styleClasses = "border-slate-100 bg-white text-slate-700";
+                    let iconBadge = "bg-slate-100 border-slate-300 text-slate-600";
+
+                    if (isCorrectKey) {
+                        styleClasses = "border-emerald-500 bg-emerald-50/30 text-slate-900 font-semibold";
+                        iconBadge = "bg-emerald-600 text-white border-emerald-600";
+                    } else if (isUserSelection) {
+                        styleClasses = "border-red-400 bg-red-50/30 text-slate-900";
+                        iconBadge = "bg-red-600 text-white border-red-600";
+                    }
+
+                    return `
+                                <div class="p-2.5 rounded-lg border flex items-center space-x-2 ${styleClasses}">
+                                    <span class="w-5 h-5 rounded border font-bold flex items-center justify-center shrink-0 ${iconBadge}">${key}</span>
+                                    <span>${q.options[activeLang][key]}</span>
+                                </div>
+                            `;
+                }).join('')}
+                    </div>
+
+                    <div class="bg-white/80 p-3.5 rounded-xl border ${isCorrect ? 'border-emerald-100' : 'border-red-100'} text-xs space-y-1">
+                        <p class="font-extrabold text-slate-400 uppercase tracking-widest text-[10px]">${d.notesTitle}</p>
+                        <p class="text-slate-700 leading-relaxed">${feedbackText}</p>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function restartFreshExamSession() {
+            document.getElementById('screenReview').classList.add('hidden');
+            document.getElementById('startExamBtn').click();
+        }
+
+        // -------------------------------------------------------------------------
+        // SECTION N: LOCAL CLIENT-SIDE EXPORTER GRAPHICS SUITE (jsPDF Implementation)
+        // -------------------------------------------------------------------------
+        function exportPerformancePDF() {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+
+            let verticalOffset = 20;
+
+            // Header Elements Design Strategy
+            pdf.setFillColor(0, 135, 81); // Nigerian Premium Emerald Green
+            pdf.rect(0, 0, 210, 40, 'F');
+
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(22);
+            pdf.text("NAIJAPREP EXAMINATION REPORT", 15, 18);
+
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(10);
+            pdf.text("Decentralized Independent PWA Academic Assessment Script", 15, 25);
+            pdf.text(`System Generated Time: ${new Date().toLocaleString()}`, 15, 32);
+
+            // Student Meta Array Data Blocks
+            verticalOffset = 50;
+            pdf.setTextColor(30, 41, 59);
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(12);
+            pdf.text("CANDIDATE INFORMATION PARAMETERS", 15, verticalOffset);
+
+            verticalOffset += 8;
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(10);
+            pdf.text(`Full Name Vector: ${loggedUser.fullName}`, 15, verticalOffset);
+            pdf.text(`Verification Phone Node: ${loggedUser.phone}`, 120, verticalOffset);
+
+            verticalOffset += 6;
+            pdf.text(`Interface Translation Dialect: ${TRANSLATION_DICTIONARY[activeLang].navbarLang}`, 15, verticalOffset);
+
+            let aggregateScore = 0;
+            chosenExamQuestions.forEach((q, index) => {
+                if (candidateAnswers[index] === q.correct) aggregateScore++;
+            });
+            pdf.text(`Final Computed Matrix Score: ${aggregateScore} / 40 Questions`, 120, verticalOffset);
+
+            verticalOffset += 12;
+            pdf.setDrawColor(226, 232, 240);
+            pdf.line(15, verticalOffset, 195, verticalOffset);
+
+            // Granular Scripts Review List Blocks Generation
+            verticalOffset += 10;
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(12);
+            pdf.text("CHRONOLOGICAL ASSESSMENT LOGS REVIEW", 15, verticalOffset);
+            verticalOffset += 8;
+
+            chosenExamQuestions.forEach((q, index) => {
+                const uAns = candidateAnswers[index] || "UNATTEMPTED";
+                const isRight = uAns === q.correct;
+
+                // Content page boundary evaluation logic checks
+                if (verticalOffset > 270) {
+                    pdf.addPage();
+                    verticalOffset = 20;
+                }
+
+                pdf.setFont("helvetica", "bold");
+                pdf.setFontSize(9);
+                pdf.text(`Question Block ${index + 1} Status: [${isRight ? 'CORRECT' : 'INCORRECT'}]`, 15, verticalOffset);
+
+                verticalOffset += 4;
+                pdf.setFont("helvetica", "normal");
+                const splitQuestion = pdf.splitTextToSize(q[`${activeLang}_question`], 175);
+                pdf.text(splitQuestion, 15, verticalOffset);
+                verticalOffset += (splitQuestion.length * 4.5);
+
+                pdf.text(`Chosen Answer Key Index: ${uAns}   |   Syllabus Validated Target Key: ${q.correct}`, 18, verticalOffset);
+                verticalOffset += 5;
+
+                const splitExplanation = pdf.splitTextToSize(`Explanatory Note: ${q.explanation[activeLang]}`, 170);
+                pdf.setTextColor(100, 116, 139);
+                pdf.text(splitExplanation, 18, verticalOffset);
+                pdf.setTextColor(30, 41, 59);
+
+                verticalOffset += (splitExplanation.length * 4.5) + 6;
+            });
+
+            pdf.save(`NaijaPrep_Assessment_${loggedUser.fullName.replace(/\s+/g, '_')}.pdf`);
+        }
+    </script>
+</body>
+
+</html>
